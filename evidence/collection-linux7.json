@@ -1,0 +1,9 @@
+{
+  "suite_exit": 0,
+  "receipt_matches_success": true,
+  "all_cases_passed": true,
+  "selected_run": "run-20261214T080926Z-202",
+  "previous_runs": 1,
+  "archive_sha256": "eb55750e61b0bce4c980b2e76121a6be814f2bdbaa82e62bbaecf8b93f2346ee",
+  "evidence": "C:\\Users\\tuanv\\AppData\\Local\\Temp\\sbpipe-linux7\\20261214T074754Z-13853\\run-20261214-150908\\verified\\evidence"
+}

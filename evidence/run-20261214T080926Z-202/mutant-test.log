@@ -1,0 +1,1 @@
+RUN T04 /dev/sbpipe0 capacity=4096

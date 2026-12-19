@@ -1,0 +1,6 @@
+PASS grammar-only sbpipe.c
+PASS grammar-only sbpipe.c BAD_WAIT=1
+PASS grammar-only tests\kmsg_watch.c
+PASS grammar-only tests\stress_sbpipe.c
+PASS grammar-only tests\test_sbpipe.c
+NOT CHECKED: Linux API/types, compiler warnings, module loading, real I/O or concurrency.

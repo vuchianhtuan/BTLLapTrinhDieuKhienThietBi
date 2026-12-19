@@ -1,0 +1,16 @@
+4,492,18359386,-;sbpipe: loading out-of-tree module taints kernel.
+6,493,18378110,-;sbpipe: major=248 devices=2 capacity=4096 atomic=64
+6,494,18976019,-;sbpipe: removed
+6,495,19424390,-;sbpipe: major=248 devices=2 capacity=64 atomic=64
+6,496,25483436,-;sbpipe: removed
+6,497,25724245,-;sbpipe: major=248 devices=2 capacity=65 atomic=64
+6,498,28468458,-;sbpipe: removed
+6,499,28702446,-;sbpipe: major=248 devices=2 capacity=4096 atomic=64
+6,500,31320749,-;sbpipe: removed
+6,501,31716831,-;sbpipe: major=248 devices=2 capacity=4096 atomic=64
+6,502,92200572,-;sbpipe: removed
+6,503,92438016,-;sbpipe: major=248 devices=2 capacity=4096 atomic=64
+4,504,138077012,-;hrtimer: interrupt took 2512521 ns
+6,505,152855986,-;sbpipe: removed
+6,506,153168212,-;sbpipe: major=248 devices=2 capacity=4096 atomic=64
+6,507,161465112,-;sbpipe: removed

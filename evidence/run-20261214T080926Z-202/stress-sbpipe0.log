@@ -1,0 +1,6 @@
+RUN T13 /dev/sbpipe0 writers=4 readers=4 requested_seconds=60
+writer=0 written=815020 received=815020 bytes=52161280
+writer=1 written=808224 received=808224 bytes=51726336
+writer=2 written=801635 received=801635 bytes=51304640
+writer=3 written=816199 received=816199 bytes=52236736
+PASS T13 elapsed_seconds=60.071
