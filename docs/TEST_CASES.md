@@ -5,7 +5,7 @@ Mỗi case chưa chạy có trạng thái NOT_RUN; kết quả thật do run_tes
 ## T01 — Đăng ký và tham số
 
 - Yêu cầu: Hai node tự động, major động, minor 0/1, capacity riêng.
-- Ban đầu: Chưa có module; chạy root trong ARM64 virt >=2 CPU.
+- Ban đầu: Chưa có module; chạy root trong Ubuntu x86-64 Linux 7.0, 4 vCPU.
 - Thực hiện: Nạp không tham số để xác nhận mặc định 4096; thử 64, 65 và 4096; đối chiếu stat, sysfs và /proc/devices.
 - Đạt: Hai character node có cùng major, minor 0/1; capacity đúng tham số; không dùng mknod.
 - Không đạt: bất kỳ kiểm tra nào khác mong đợi, timeout ngoài dự kiến hoặc kernel diagnostic.

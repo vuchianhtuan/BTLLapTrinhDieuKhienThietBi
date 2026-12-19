@@ -4,6 +4,8 @@ Vũ Chí Anh Tuấn — 23020879. Nền tảng đã kiểm thử: **Ubuntu 24.04
 
 ## Trạng thái bàn giao
 
+Kết quả dưới đây và hai báo cáo ghi nhận lần chạy ngày 14/12/2026. Sau lần đó, script đã bổ sung kiểm tra gỡ module, đối chiếu từng dòng PASS và ghi mã thoát của bản lỗi. Bộ thu log mới đã kiểm tra lại dữ liệu cũ. Cần chạy lại máy ảo với script mới để xác nhận các thay đổi này. Khi dùng ảnh QEMU đã chuẩn bị trước đó, hãy tạo lại ảnh theo [hướng dẫn Linux 7](vm/README-Linux7.md) để cập nhật script trong guest.
+
 **17/17 nhóm test PASS**, 81 dòng kết quả PASS, `exit_code=0` trong lần chạy `run-20261214T080926Z-202` ngày 14/12/2026. Build driver/test không có warning; kernel bật PROVE_LOCKING, DEBUG_MUTEXES và DEBUG_ATOMIC_SLEEP. Không có Oops/BUG/WARNING hoặc mất kmsg trong khoảng chạy test.
 
 | Thiết bị | Thời gian stress | Record ghi / đọc | Luồng |

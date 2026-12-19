@@ -62,8 +62,7 @@ def main():
         if (run / 'results.tsv').is_file():
             with (run / 'results.tsv').open(encoding='utf-8') as f:
                 rows = list(csv.DictReader(f, delimiter='\t'))
-        required = {f'T{i:02}' for i in range(1, 18)}
-        coverage_ok = required <= {r.get('test') for r in rows if r.get('status') == 'PASS'}
+        coverage_ok = verify_results(run, rows)
         coverage_ok = coverage_ok and all(r.get('status') == 'PASS' for r in rows)
         coverage_ok = coverage_ok and (run / 'console.log').is_file() and 'ALL TESTS PASS' in (run / 'console.log').read_text(errors='replace')
     suite_status = int(statuses[0])
@@ -74,6 +73,34 @@ def main():
     print(json.dumps(result, ensure_ascii=False))
     if suite_status != 0 or not receipt_ok or not coverage_ok:
         raise SystemExit(1)
+
+
+def verify_results(run, rows):
+    from collections import Counter
+    ids = 'T02 T03 T04 T05 T06 T07 T08 T09 T10 T11 T15'.split()
+    expected = Counter({key: 6 for key in ids})
+    expected.update(T01=4, T12=6, T13=2, T14=1, T16=1, T17=1)
+    if Counter(r.get('test') for r in rows) != expected:
+        return False
+    for node in ('sbpipe0', 'sbpipe1'):
+        for size in (64, 65, 4096):
+            context = f'capacity={size} /dev/{node}'
+            if Counter(r['test'] for r in rows if r.get('context') == context) != Counter(ids):
+                return False
+            lines = (run / f'functional-{size}-{node}.log').read_text().splitlines()
+            if [s for s in lines if s.startswith('PASS ')] != ['PASS '+i for i in ids]:
+                return False
+        stress = (run / f'stress-{node}.log').read_text()
+        writers = re.findall(r'^writer=(\d+) written=(\d+) received=(\d+) bytes=(\d+)$', stress, re.M)
+        if len(writers) != 4 or {w[0] for w in writers} != set('0123'):
+            return False
+        if any(int(a) <= 0 or a != b or int(n) != 64*int(a) for _, a, b, n in writers):
+            return False
+        elapsed = re.findall(r'^PASS T13 elapsed_seconds=(\d+(?:\.\d+)?)$', stress, re.M)
+        if len(elapsed) != 1 or float(elapsed[0]) < 60:
+            return False
+    return all((run / name).stat().st_size for name in
+               ['dmesg.initial.raw', 'dmesg.final.raw', 'kmsg.raw', 'mutant-test.log'])
 
 
 if __name__ == '__main__':

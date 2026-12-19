@@ -129,11 +129,20 @@ unload_check() {
     rmmod sbpipe
     owned=0
     if command -v udevadm >/dev/null; then udevadm settle; fi
-    [[ ! -e /dev/sbpipe0 && ! -e /dev/sbpipe1 && ! -e /sys/class/sbpipe ]]
-    [[ ! -e /sys/module/sbpipe ]]
     [[ ! -e /sys/dev/char/$a && ! -e /sys/dev/char/$b ]]
-    ! grep -Eq '^[[:space:]]*[0-9]+[[:space:]]+sbpipe$' /proc/devices
+    check_removed /proc/devices
     pass T12 "busy on each node; cleanup $a,$b"
+}
+check_removed() {
+    local rc=0
+    [[ ! -e /sys/module/sbpipe && ! -e /sys/class/sbpipe && ! -e /dev/sbpipe0 && ! -e /dev/sbpipe1 ]]
+    grep -E '^[[:space:]]*[0-9]+[[:space:]]+sbpipe$' "$1" || rc=$?
+    case $rc in
+        1) return 0 ;;
+        0) echo 'FAIL T12 sbpipe still registered' >&2 ;;
+        *) echo "FAIL T12 cannot read $1" >&2 ;;
+    esac
+    return 1
 }
 load ./sbpipe.ko
 nodes 'default=4096'
@@ -144,6 +153,8 @@ for capacity in 64 65 4096; do
     for dev in /dev/sbpipe0 /dev/sbpipe1; do
         timeout --kill-after=3s 90s ./tests/test_sbpipe "$dev" | tee "$log/functional-$capacity-${dev##*/}.log"
         for id in T02 T03 T04 T05 T06 T07 T08 T09 T10 T11 T15; do
+            [[ $(grep -Fxc "PASS $id" "$log/functional-$capacity-${dev##*/}.log") == 1 ]] ||
+                { echo "FAIL missing or duplicate result for $id"; exit 1; }
             pass "$id" "capacity=$capacity $dev"
         done
     done
@@ -151,11 +162,13 @@ for capacity in 64 65 4096; do
 done
 # Invalid atomic capacity must be rejected without publishing resources.
 if insmod ./sbpipe.ko capacity=63; then owned=1; echo 'FAIL invalid capacity accepted'; exit 1; fi
-[[ ! -e /sys/module/sbpipe && ! -e /sys/class/sbpipe && ! -e /dev/sbpipe0 && ! -e /dev/sbpipe1 ]]
+if command -v udevadm >/dev/null; then udevadm settle; fi
+check_removed /proc/devices
 pass T16 'capacity=63 rejected'
 for dev in /dev/sbpipe0 /dev/sbpipe1; do
     load ./sbpipe.ko 4096
     timeout --kill-after=3s "$((seconds+60))s" ./tests/stress_sbpipe "$dev" "$seconds" | tee "$log/stress-${dev##*/}.log"
+    grep -q '^PASS T13 elapsed_seconds=' "$log/stress-${dev##*/}.log"
     pass T13 "$dev 4 writers + 4 readers >=$seconds seconds"
     unload_check
 done
@@ -176,11 +189,14 @@ timeout --kill-after=3s 8s ./tests/test_sbpipe /dev/sbpipe0 T04 >"$log/mutant-te
 mutant_status=$?
 set -e
 cat "$log/mutant-test.log"
+echo "T04 mutant exit=$mutant_status"
 [[ $mutant_status == 124 ]] || { echo "FAIL mutant expected timeout=124 got=$mutant_status"; exit 1; }
 grep -q '^RUN T04 ' "$log/mutant-test.log"
-pass T17 'bad wait-under-mutex detected by T04 timeout (normal T04 passed)'
 timeout --kill-after=2s 5s rmmod sbpipe
 owned=0
+if command -v udevadm >/dev/null; then udevadm settle; fi
+check_removed /proc/devices
+pass T17 'bad wait-under-mutex detected by T04 timeout (normal T04 passed)'
 kill -TERM "$watch_pid"
 wait "$watch_pid"
 watch_pid=''

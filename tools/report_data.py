@@ -1,6 +1,6 @@
 CASES = [
     ('T01', 'Đăng ký và tham số', 'Hai node tự động, major động, minor 0/1, capacity riêng.',
-     'Chưa có module; chạy root trong ARM64 virt >=2 CPU.',
+     'Chưa có module; chạy root trong Ubuntu x86-64 Linux 7.0, 4 vCPU.',
      'Nạp không tham số để xác nhận mặc định 4096; thử 64, 65 và 4096; đối chiếu stat, sysfs và /proc/devices.',
      'Hai character node có cùng major, minor 0/1; capacity đúng tham số; không dùng mknod.'),
     ('T02', 'Stream và độ dài 0', 'open gọi stream_open; lseek trả ESPIPE.',
