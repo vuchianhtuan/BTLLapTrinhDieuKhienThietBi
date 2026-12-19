@@ -42,7 +42,7 @@ int main(int argc,char **argv)
         }
         if(n<0 && errno==EINTR) continue;
         if(n<0 && errno==EPIPE) {
-            /* Reader overrun means evidence was lost: cannot claim a clean run. */
+            /* An overrun may hide kernel errors. */
             fprintf(stderr,"FAIL T14 /dev/kmsg overrun\n"); failed=1; continue;
         }
         if(n<0 && errno==EAGAIN) {

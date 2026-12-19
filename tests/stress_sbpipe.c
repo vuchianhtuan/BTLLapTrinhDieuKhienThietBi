@@ -94,7 +94,7 @@ static void *reader(void *arg)
         if(n!=(ssize_t)sizeof(r)) {
             errno=EBADMSG; error("reader got partial/corrupted frame");
         } else inspect(&r);
-        /* Keep draining on a detected fault so writers can finish. */
+        /* Keep draining after a mismatch so writers can finish. */
     }
     close(fd); return NULL;
 }
@@ -114,7 +114,6 @@ int main(int argc,char **argv)
     setvbuf(stdout,NULL,_IOLBF,0);
     int anchor=open(path,O_WRONLY|O_NONBLOCK);
     if(anchor<0) { perror("anchor open"); return 2; }
-    /* The runner reloads the module before this test: no leftover bytes. */
     pthread_t w[WRITERS],r[READERS];
     unsigned int ids[WRITERS];
     for(int i=0;i<WRITERS;i++) {
@@ -133,7 +132,6 @@ int main(int argc,char **argv)
     double begin=monotonic();
     printf("RUN T13 %s writers=%d readers=%d requested_seconds=%ld\n",
            path,WRITERS,READERS,seconds);
-    /* Sleep in short intervals and measure elapsed wall time, not CPU time. */
     while(monotonic()-begin<(double)seconds && !atomic_load(&failed)) {
         struct timespec delay={0,100000000};
         while(nanosleep(&delay,&delay) && errno==EINTR) { }
@@ -141,7 +139,7 @@ int main(int argc,char **argv)
     atomic_store(&stop_writers,1);
     for(int i=0;i<WRITERS;i++) if(pthread_join(w[i],NULL)) return 2;
     double elapsed=monotonic()-begin;
-    close(anchor); /* Last writer: empty readers now receive EOF. */
+    close(anchor);
     for(int i=0;i<READERS;i++) if(pthread_join(r[i],NULL)) return 2;
     for(int i=0;i<WRITERS;i++) {
         if(!written[i] || written[i]!=received[i]) {

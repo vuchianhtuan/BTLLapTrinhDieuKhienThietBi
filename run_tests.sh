@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run in a platform allowed by the assignment; never force module unload.
+
 set -Eeuo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 [[ $EUID == 0 ]] || { echo 'Run: sudo bash run_tests.sh' >&2; exit 2; }
@@ -160,7 +160,7 @@ for capacity in 64 65 4096; do
     done
     unload_check
 done
-# Invalid atomic capacity must be rejected without publishing resources.
+
 if insmod ./sbpipe.ko capacity=63; then owned=1; echo 'FAIL invalid capacity accepted'; exit 1; fi
 if command -v udevadm >/dev/null; then udevadm settle; fi
 check_removed /proc/devices
@@ -172,7 +172,7 @@ for dev in /dev/sbpipe0 /dev/sbpipe1; do
     pass T13 "$dev 4 writers + 4 readers >=$seconds seconds"
     unload_check
 done
-# Same source, one intentional defect; production object remains untouched.
+# Build the faulty module separately so the normal build stays intact.
 if [[ $prebuilt == 0 ]]; then
     mutant=$(mktemp -d "$log/mutant.XXXXXX")
     cp sbpipe.c Makefile "$mutant/"

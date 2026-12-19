@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/* Derived from the student's Lab5, exercise 3; see original/PROVENANCE.md. */
+
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/kernel.h>
@@ -66,7 +66,7 @@ static int sbpipe_release(struct inode *inode, struct file *file)
 	if (file->f_mode & FMODE_WRITE)
 		WRITE_ONCE(dev->writers, dev->writers - 1);
 	mutex_unlock(&dev->lock);
-	/* Also wake empty readers/pollers when the last writer disappears. */
+	/* Closing the last writer lets blocked readers observe EOF. */
 	wake_up_interruptible(&dev->readable);
 	return 0;
 }
@@ -96,24 +96,20 @@ static ssize_t sbpipe_read(struct file *file, char __user *buf,
 #ifndef SBPIPE_BAD_WAIT
 		mutex_unlock(&dev->lock);
 #endif
-		/* Correct build holds NO device lock while waiting. */
 		ret = wait_event_interruptible(dev->readable,
 			READ_ONCE(dev->count) || !READ_ONCE(dev->writers));
 #ifdef SBPIPE_BAD_WAIT
-		/* Deliberate mutant: the writer needs the mutex we retained. */
+		/* Intentional T17 fault: the writer needs this mutex to supply data. */
 		mutex_unlock(&dev->lock);
 #endif
 		if (ret)
 			return -ERESTARTSYS;
-		/* A competing reader may have won: lock and recheck. */
+		/* Another reader may drain the buffer before we reacquire the lock. */
 	}
 
 	n = min(len, dev->count);
 	first = min(n, (size_t)capacity - dev->head);
-	/* Do not consume ANY bytes until BOTH user copies succeed.
-	 * The user destination may be partly modified on EFAULT; ring stays intact.
-	 * A mutex, unlike a spinlock, permits the user-copy page fault to sleep.
-	 */
+	/* Advance head only after both copies succeed, even across wraparound. */
 	if (copy_to_user(buf, dev->buffer + dev->head, first) ||
 	    (n > first && copy_to_user(buf + first, dev->buffer, n - first))) {
 		mutex_unlock(&dev->lock);
@@ -137,7 +133,7 @@ static ssize_t sbpipe_write(struct file *file, const char __user *buf,
 
 	if (!len)
 		return 0;
-	/* Small writes wait for the WHOLE request, including O_NONBLOCK. */
+	/* Small writes require space for the entire request. */
 	need = len <= ATOMIC_BYTES ? len : 1;
 	for (;;) {
 		if (mutex_lock_interruptible(&dev->lock))
@@ -154,9 +150,7 @@ static ssize_t sbpipe_write(struct file *file, const char __user *buf,
 	}
 
 	n = min(len, (size_t)capacity - dev->count);
-	/* Stage exactly the bytes this call will accept. No ring state changes
-	 * until copy_from_user succeeds in full, even across a page fault.
-	 */
+	/* Stage the write so a user fault cannot overwrite ring data. */
 	temp = kvmalloc(n, GFP_KERNEL);
 	if (!temp) {
 		result = -ENOMEM;
@@ -186,7 +180,7 @@ static __poll_t sbpipe_poll(struct file *file, poll_table *wait)
 	struct sbpipe_device *dev = file->private_data;
 	__poll_t mask = 0;
 
-	/* Register before the locked snapshot, so no readiness transition is lost. */
+	/* Register before checking readiness to avoid missing a wakeup. */
 	poll_wait(file, &dev->readable, wait);
 	poll_wait(file, &dev->writable, wait);
 	mutex_lock(&dev->lock);
@@ -207,7 +201,6 @@ static const struct file_operations sbpipe_fops = {
 	.read = sbpipe_read,
 	.write = sbpipe_write,
 	.poll = sbpipe_poll,
-	/* stream_open clears FMODE_LSEEK/PREAD/PWRITE: VFS returns ESPIPE. */
 };
 
 static int __init sbpipe_init(void)
@@ -215,10 +208,8 @@ static int __init sbpipe_init(void)
 	struct device *node;
 	int i, ret, added = 0, created = 0;
 
-	/* A 64-byte atomic write cannot fit in a smaller buffer. */
 	if (capacity < ATOMIC_BYTES || capacity > MAX_CAPACITY)
 		return -EINVAL;
-	/* Allocate all state BEFORE publishing the first cdev. */
 	for (i = 0; i < DEVICE_COUNT; i++) {
 		devices[i].buffer = kvzalloc(capacity, GFP_KERNEL);
 		if (!devices[i].buffer) {

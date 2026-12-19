@@ -98,7 +98,7 @@ static pthread_t start(struct job *j)
 static void blocked(struct job *j)
 {
     int i, sleeping = 0;
-    /* Observe this worker inside a sleeping syscall, not just a fixed delay. */
+    /* Check the worker state because a delay alone cannot prove it blocked. */
     for (i = 0; i < 3000; i++) {
         if (atomic_load(&j->done)) break;
         if (atomic_load(&j->started)) {
@@ -172,7 +172,6 @@ static void t04_blocking_read(void)
     rfd = device(O_RDONLY);
     CHECK(read(rfd, j.data, 1) == 0);
     close(rfd);
-    /* Buffered bytes must be delivered BEFORE EOF after the last writer. */
     anchor = device(O_WRONLY);
     rfd = device(O_RDONLY | O_NONBLOCK);
     CHECK(write(anchor, "TAIL", 4) == 4);
@@ -181,14 +180,13 @@ static void t04_blocking_read(void)
     CHECK(memcmp(j.data, "TAIL", 4) == 0);
     CHECK(read(rfd, j.data, 1) == 0);
     close(rfd);
-    /* Last writer close must wake a sleeping reader with EOF. */
     anchor = device(O_WRONLY);
     rfd = device(O_RDONLY);
     j = (struct job){.fd=rfd, .op=OP_READ, .n=1};
     t = start(&j); blocked(&j);
     close(anchor);
     joined(t); CHECK(j.result == 0); close(rfd);
-    /* dup retains the same open file description until LAST close. */
+    /* dup keeps the writer alive until the last reference closes. */
     anchor = device(O_WRONLY);
     int duplicate = dup(anchor);
     CHECK(duplicate >= 0);
@@ -220,7 +218,6 @@ static void t06_small_atomic(void)
     int fd = fresh(), wfd = device(O_WRONLY);
     char b[64], message[64];
     memset(message, 'A', sizeof(message));
-    /* Every length 1..64 must return whole length. */
     for (size_t n = 1; n <= 64; n++) {
         CHECK(write(fd, message, n) == (ssize_t)n);
         CHECK(read(fd, b, n) == (ssize_t)n);
@@ -250,7 +247,7 @@ static void t07_nonblock(void)
     CHECK(write(fd, "A", 1) == -1 && errno == EAGAIN);
     CHECK(read(fd, &b, 1) == 1);
     char msg[65] = {0};
-    CHECK(write(fd, msg, sizeof(msg)) == 1); /* >64 may return short */
+    CHECK(write(fd, msg, sizeof(msg)) == 1);
     drain(fd); close(fd);
 }
 static volatile sig_atomic_t signal_seen;
@@ -258,7 +255,7 @@ static void handler(int sig) { (void)sig; signal_seen = 1; }
 static void t08_signal(void)
 {
     struct sigaction sa = {0};
-    sa.sa_handler = handler; /* Deliberately no SA_RESTART. */
+    sa.sa_handler = handler; /* Omit SA_RESTART so the test can observe EINTR. */
     CHECK(sigemptyset(&sa.sa_mask) == 0);
     CHECK(sigaction(SIGUSR1, &sa, NULL) == 0);
     int fd = fresh(), rfd = device(O_RDONLY), wfd = device(O_WRONLY);
@@ -288,9 +285,7 @@ static void t09_fault(void)
     CHECK(mem != MAP_FAILED);
     memset(mem, 'X', (size_t)page);
     CHECK(mprotect(mem + page, (size_t)page, PROT_NONE) == 0);
-    /* Step by 17 positions each round (coprime to tested 64,65,4096),
-     * covering every physical head/tail and both halves of wrapped copies.
-     */
+    /* A stride of 17 visits every offset for capacities 64, 65 and 4096. */
     for (size_t position = 0; position < cap; position++) {
         char *in = malloc(cap + 65), *out = malloc(cap + 65);
         CHECK(in && out); memset(in, 'K', cap + 65);
